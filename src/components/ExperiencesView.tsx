@@ -4,7 +4,7 @@ import { useApp } from '../context/AppContext';
 import { EXPERIENCES } from '../data/stays';
 
 export const ExperiencesView: React.FC = () => {
-  const { lang, t, formatPrice, showToast } = useApp();
+  const { lang, t, formatPrice, showToast, user, setAuthModalOpen } = useApp();
 
   return (
     <section className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
@@ -86,7 +86,14 @@ export const ExperiencesView: React.FC = () => {
 
                 <button
                   type="button"
-                  onClick={() => showToast(t.experiences.bookedToast)}
+                  onClick={() => {
+                    if (!user) {
+                      showToast(t.auth.requireSignInBook);
+                      setAuthModalOpen(true);
+                      return;
+                    }
+                    showToast(t.experiences.bookedToast);
+                  }}
                   className="rounded-full bg-[var(--ink-primary)] px-4 py-2 text-xs font-semibold text-[var(--bg-canvas)] transition hover:bg-[var(--accent-terracotta)] hover:text-white"
                 >
                   {t.experiences.quickBook}

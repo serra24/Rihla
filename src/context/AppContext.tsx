@@ -258,6 +258,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const toggleWishlist = (stayId: string) => {
+    if (!user) {
+      showToast(translations[lang].auth.requireSignInFav);
+      setAuthModalOpen(true);
+      return;
+    }
     setWishlist((prev) =>
       prev.includes(stayId) ? prev.filter((id) => id !== stayId) : [...prev, stayId]
     );

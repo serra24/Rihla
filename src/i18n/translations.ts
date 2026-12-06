@@ -89,6 +89,7 @@ export const translations = {
       instantConfirmNote: 'Instant confirmation · Free cancellation up to 48h before arrival',
       bookingSuccess: 'Reservation confirmed! Added to My Trips.',
       close: 'Close',
+      backToStays: 'Back to Stays',
     },
     experiences: {
       eyebrow: 'LOCAL CONCIERGE',
@@ -138,6 +139,8 @@ export const translations = {
       demoHost: 'Quick Demo: Host',
       signedInToast: 'Signed in successfully!',
       signedOutToast: 'Signed out.',
+      requireSignInFav: 'Please sign in first to save sanctuaries to your wishlist.',
+      requireSignInBook: 'Please sign in first to book your stay.',
     },
     checkout: {
       continueBtn: 'Continue to Checkout',
@@ -300,6 +303,7 @@ export const translations = {
       instantConfirmNote: 'تأكيد فوري · إلغاء مجاني حتى ٤٨ ساعة قبل الوصول',
       bookingSuccess: 'تم تأكيد الحجز بنجاح! تمت إضافته إلى رحلاتي.',
       close: 'إغلاق',
+      backToStays: 'العودة إلى الإقامات',
     },
     experiences: {
       eyebrow: 'الكونسيرج المحلي',
@@ -349,6 +353,8 @@ export const translations = {
       demoHost: 'دخول سريع: مضيف',
       signedInToast: 'تم تسجيل الدخول بنجاح!',
       signedOutToast: 'تم تسجيل الخروج.',
+      requireSignInFav: 'يرجى تسجيل الدخول أولاً لحفظ الملاذات في المفضلة.',
+      requireSignInBook: 'يرجى تسجيل الدخول أولاً لإتمام الحجز.',
     },
     checkout: {
       continueBtn: 'المتابعة لإتمام الحجز',

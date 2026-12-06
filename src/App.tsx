@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { CheckCircle2, SearchX } from 'lucide-react';
 import { AuthModal } from './components/AuthModal';
 import { CategoryBar, type SortOption } from './components/CategoryBar';
@@ -8,7 +8,7 @@ import { HeroSearch } from './components/HeroSearch';
 import { Navbar } from './components/Navbar';
 import { SplitMapView } from './components/SplitMapView';
 import { StayCard } from './components/StayCard';
-import { StayDetailModal } from './components/StayDetailModal';
+import { StayDetailPage } from './components/StayDetailPage';
 import { TripsView } from './components/TripsView';
 import { AppProvider, useApp } from './context/AppContext';
 import type { Stay, StayCategory } from './types/booking';
@@ -28,6 +28,10 @@ const PortalShell: React.FC = () => {
   const [sortBy, setSortBy] = useState<SortOption>('featured');
 
   const [selectedStay, setSelectedStay] = useState<Stay | null>(null);
+
+  useEffect(() => {
+    setSelectedStay(null);
+  }, [activeView]);
 
   const hasActiveFilters =
     query.trim() !== '' ||
@@ -87,75 +91,88 @@ const PortalShell: React.FC = () => {
       <Navbar />
 
       <main className="flex-1">
-        {(activeView === 'explore' || activeView === 'map') && (
+        {selectedStay ? (
+          <StayDetailPage
+            key={selectedStay.id}
+            stay={selectedStay}
+            onBack={() => setSelectedStay(null)}
+            defaultCheckIn={checkIn}
+            defaultCheckOut={checkOut}
+            defaultGuests={guests}
+          />
+        ) : (
           <>
-            <HeroSearch
-              query={query}
-              setQuery={setQuery}
-              checkIn={checkIn}
-              setCheckIn={setCheckIn}
-              checkOut={checkOut}
-              setCheckOut={setCheckOut}
-              guests={guests}
-              setGuests={setGuests}
-              onReset={resetFilters}
-              hasActiveFilters={hasActiveFilters}
-            />
+            {(activeView === 'explore' || activeView === 'map') && (
+              <>
+                <HeroSearch
+                  query={query}
+                  setQuery={setQuery}
+                  checkIn={checkIn}
+                  setCheckIn={setCheckIn}
+                  checkOut={checkOut}
+                  setCheckOut={setCheckOut}
+                  guests={guests}
+                  setGuests={setGuests}
+                  onReset={resetFilters}
+                  hasActiveFilters={hasActiveFilters}
+                />
 
-            <CategoryBar
-              selectedCategory={selectedCategory}
-              setSelectedCategory={setSelectedCategory}
-              instantOnly={instantOnly}
-              setInstantOnly={setInstantOnly}
-              superhostOnly={superhostOnly}
-              setSuperhostOnly={setSuperhostOnly}
-              savedOnly={savedOnly}
-              setSavedOnly={setSavedOnly}
-              sortBy={sortBy}
-              setSortBy={setSortBy}
-              totalResults={filteredStays.length}
-            />
+                <CategoryBar
+                  selectedCategory={selectedCategory}
+                  setSelectedCategory={setSelectedCategory}
+                  instantOnly={instantOnly}
+                  setInstantOnly={setInstantOnly}
+                  superhostOnly={superhostOnly}
+                  setSuperhostOnly={setSuperhostOnly}
+                  savedOnly={savedOnly}
+                  setSavedOnly={setSavedOnly}
+                  sortBy={sortBy}
+                  setSortBy={setSortBy}
+                  totalResults={filteredStays.length}
+                />
+              </>
+            )}
+
+            {activeView === 'explore' && (
+              <section id="stays-results" className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+                {filteredStays.length === 0 ? (
+                  <div className="rounded-3xl border border-dashed border-[var(--border-hairline)] bg-[var(--bg-surface)] p-12 text-center">
+                    <SearchX className="mx-auto h-10 w-10 text-[var(--ink-muted)]" />
+                    <h3 className="mt-4 font-editorial text-2xl font-semibold text-[var(--ink-primary)]">
+                      {t.filters.noResultsTitle}
+                    </h3>
+                    <p className="mt-1.5 text-sm text-[var(--ink-secondary)]">
+                      {t.filters.noResultsDesc}
+                    </p>
+                    <button
+                      type="button"
+                      onClick={resetFilters}
+                      className="mt-5 rounded-full bg-[var(--accent-terracotta)] px-6 py-2.5 text-xs font-semibold text-white"
+                    >
+                      {t.search.clearBtn}
+                    </button>
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+                    {filteredStays.map((stay) => (
+                      <StayCard key={stay.id} stay={stay} onSelect={setSelectedStay} />
+                    ))}
+                  </div>
+                )}
+              </section>
+            )}
+
+            {activeView === 'map' && (
+              <SplitMapView stays={filteredStays} onSelectStay={setSelectedStay} />
+            )}
+
+            {activeView === 'experiences' && <ExperiencesView />}
+
+            {activeView === 'trips' && <TripsView onSelectStay={setSelectedStay} />}
+
+            {activeView === 'dashboard' && <DashboardView />}
           </>
         )}
-
-        {activeView === 'explore' && (
-          <section id="stays-results" className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
-            {filteredStays.length === 0 ? (
-              <div className="rounded-3xl border border-dashed border-[var(--border-hairline)] bg-[var(--bg-surface)] p-12 text-center">
-                <SearchX className="mx-auto h-10 w-10 text-[var(--ink-muted)]" />
-                <h3 className="mt-4 font-editorial text-2xl font-semibold text-[var(--ink-primary)]">
-                  {t.filters.noResultsTitle}
-                </h3>
-                <p className="mt-1.5 text-sm text-[var(--ink-secondary)]">
-                  {t.filters.noResultsDesc}
-                </p>
-                <button
-                  type="button"
-                  onClick={resetFilters}
-                  className="mt-5 rounded-full bg-[var(--accent-terracotta)] px-6 py-2.5 text-xs font-semibold text-white"
-                >
-                  {t.search.clearBtn}
-                </button>
-              </div>
-            ) : (
-              <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-                {filteredStays.map((stay) => (
-                  <StayCard key={stay.id} stay={stay} onSelect={setSelectedStay} />
-                ))}
-              </div>
-            )}
-          </section>
-        )}
-
-        {activeView === 'map' && (
-          <SplitMapView stays={filteredStays} onSelectStay={setSelectedStay} />
-        )}
-
-        {activeView === 'experiences' && <ExperiencesView />}
-
-        {activeView === 'trips' && <TripsView onSelectStay={setSelectedStay} />}
-
-        {activeView === 'dashboard' && <DashboardView />}
       </main>
 
       <footer className="border-t border-[var(--border-hairline)] bg-[var(--bg-surface)] py-6">
@@ -164,15 +181,6 @@ const PortalShell: React.FC = () => {
           <p>{t.footer.rights}</p>
         </div>
       </footer>
-
-      <StayDetailModal
-        key={selectedStay?.id ?? 'closed'}
-        stay={selectedStay}
-        onClose={() => setSelectedStay(null)}
-        defaultCheckIn={checkIn}
-        defaultCheckOut={checkOut}
-        defaultGuests={guests}
-      />
 
       <AuthModal />
 
