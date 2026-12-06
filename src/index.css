@@ -1,0 +1,76 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --bg-canvas: #faf8f5;
+    --bg-surface: #ffffff;
+    --bg-elevated: #f3efe8;
+    --ink-primary: #141413;
+    --ink-secondary: #5c5852;
+    --ink-muted: #8b857c;
+    --border-hairline: #e6dfd5;
+    --accent-terracotta: #c86d51;
+    --accent-terracotta-hover: #b2593e;
+    --accent-sage: #4a5d4e;
+  }
+
+  .dark {
+    --bg-canvas: #111110;
+    --bg-surface: #1b1a18;
+    --bg-elevated: #252320;
+    --ink-primary: #f5f2eb;
+    --ink-secondary: #b5afa6;
+    --ink-muted: #7e7870;
+    --border-hairline: #2e2b27;
+    --accent-terracotta: #d97e62;
+    --accent-terracotta-hover: #c86d51;
+    --accent-sage: #6c8772;
+  }
+
+  html {
+    background-color: var(--bg-canvas);
+    color: var(--ink-primary);
+    scroll-behavior: smooth;
+  }
+
+  html[dir="ltr"] body {
+    font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+  }
+
+  html[dir="rtl"] body {
+    font-family: "Cairo", -apple-system, BlinkMacSystemFont, sans-serif;
+  }
+}
+
+.font-editorial {
+  font-family: "Cormorant Garamond", Georgia, serif;
+}
+
+html[dir="rtl"] .font-editorial {
+  font-family: "Cairo", sans-serif;
+  letter-spacing: 0;
+}
+
+/* Custom subtle scrollbars */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+@keyframes fadeSlideUp {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-fade-up {
+  animation: fadeSlideUp 0.35s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
