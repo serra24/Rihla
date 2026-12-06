@@ -2,7 +2,6 @@ import React from 'react';
 import {
   Compass,
   Globe,
-  LayoutDashboard,
   LogOut,
   Luggage,
   Map as MapIcon,
@@ -49,15 +48,6 @@ export const Navbar: React.FC = () => {
             label: t.nav.trips,
             icon: <Luggage className="h-4 w-4" />,
             badge: confirmedCount > 0 ? confirmedCount : undefined,
-          },
-        ]
-      : []),
-    ...(user?.role === 'host'
-      ? [
-          {
-            id: 'dashboard' as PortalView,
-            label: t.nav.dashboard,
-            icon: <LayoutDashboard className="h-4 w-4" />,
           },
         ]
       : []),

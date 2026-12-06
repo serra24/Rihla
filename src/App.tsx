@@ -5,6 +5,7 @@ import { CategoryBar, type SortOption } from './components/CategoryBar';
 import { DashboardView } from './components/DashboardView';
 import { ExperiencesView } from './components/ExperiencesView';
 import { HeroSearch } from './components/HeroSearch';
+import { HostLoginPage } from './components/HostLoginPage';
 import { Navbar } from './components/Navbar';
 import { SplitMapView } from './components/SplitMapView';
 import { StayCard } from './components/StayCard';
@@ -13,8 +14,23 @@ import { TripsView } from './components/TripsView';
 import { AppProvider, useApp } from './context/AppContext';
 import type { Stay, StayCategory } from './types/booking';
 
+const isHostPath = (path: string) =>
+  path === '/host' || path.startsWith('/host/') || path === '/admin';
+
 const PortalShell: React.FC = () => {
   const { t, activeView, stays, wishlist, toast, user } = useApp();
+  const [pathname, setPathname] = useState(() => window.location.pathname);
+
+  useEffect(() => {
+    const onPopState = () => setPathname(window.location.pathname);
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
+
+  const navigateTo = (path: string) => {
+    window.history.pushState({}, '', path);
+    setPathname(path);
+  };
 
   const [query, setQuery] = useState('');
   const [checkIn, setCheckIn] = useState('2026-12-18');
@@ -85,6 +101,24 @@ const PortalShell: React.FC = () => {
     if (sortBy === 'rating') return [...list].sort((a, b) => b.rating - a.rating);
     return list;
   }, [stays, query, selectedCategory, instantOnly, superhostOnly, savedOnly, user, wishlist, guests, sortBy]);
+
+  if (isHostPath(pathname)) {
+    return (
+      <>
+        {user?.role === 'host' ? (
+          <DashboardView onBackToSite={() => navigateTo('/')} />
+        ) : (
+          <HostLoginPage onBackToSite={() => navigateTo('/')} />
+        )}
+        {toast && (
+          <div className="fixed bottom-6 start-1/2 z-50 flex -translate-x-1/2 items-center gap-2 rounded-full bg-[var(--ink-primary)] px-5 py-3 text-xs font-semibold text-[var(--bg-canvas)] shadow-xl rtl:translate-x-1/2">
+            <CheckCircle2 className="h-4 w-4 text-emerald-400" />
+            <span>{toast}</span>
+          </div>
+        )}
+      </>
+    );
+  }
 
   return (
     <div className="flex min-h-screen flex-col bg-[var(--bg-canvas)] text-[var(--ink-primary)] transition-colors">
@@ -169,8 +203,6 @@ const PortalShell: React.FC = () => {
             {activeView === 'experiences' && <ExperiencesView />}
 
             {activeView === 'trips' && user && <TripsView onSelectStay={setSelectedStay} />}
-
-            {activeView === 'dashboard' && user?.role === 'host' && <DashboardView />}
           </>
         )}
       </main>

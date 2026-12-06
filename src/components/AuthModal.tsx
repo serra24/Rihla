@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
-import { Building2, Lock, Mail, Sparkles, User, X } from 'lucide-react';
+import { Lock, Mail, User, X } from 'lucide-react';
 import { useApp } from '../context/AppContext';
-import type { UserRole } from '../types/booking';
 
 export const AuthModal: React.FC = () => {
   const { authModalOpen, setAuthModalOpen, signIn, t, lang } = useApp();
@@ -9,7 +8,6 @@ export const AuthModal: React.FC = () => {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [role, setRole] = useState<UserRole>('guest');
 
   if (!authModalOpen) return null;
 
@@ -21,7 +19,7 @@ export const AuthModal: React.FC = () => {
         (email.split('@')[0] || (lang === 'ar' ? 'مسافر رحلة' : 'Rihla Traveler')),
       email: email.trim() || 'layla@rihla.travel',
       password: password || 'demo1234',
-      role,
+      role: 'guest',
       isSignUp: mode === 'signup',
     });
   };
@@ -131,39 +129,6 @@ export const AuthModal: React.FC = () => {
             </div>
           </div>
 
-          {/* Role Selection */}
-          <div>
-            <span className="mb-1.5 block text-xs font-semibold text-[var(--ink-secondary)]">
-              {t.auth.roleLabel}
-            </span>
-            <div className="grid grid-cols-2 gap-2">
-              <button
-                type="button"
-                onClick={() => setRole('guest')}
-                className={`flex items-center justify-center gap-2 rounded-2xl border py-2.5 text-xs font-semibold transition ${
-                  role === 'guest'
-                    ? 'border-[var(--accent-terracotta)] bg-[var(--accent-terracotta)]/10 text-[var(--accent-terracotta)]'
-                    : 'border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--ink-secondary)]'
-                }`}
-              >
-                <Sparkles className="h-3.5 w-3.5" />
-                {t.auth.guestRole}
-              </button>
-              <button
-                type="button"
-                onClick={() => setRole('host')}
-                className={`flex items-center justify-center gap-2 rounded-2xl border py-2.5 text-xs font-semibold transition ${
-                  role === 'host'
-                    ? 'border-[var(--accent-terracotta)] bg-[var(--accent-terracotta)]/10 text-[var(--accent-terracotta)]'
-                    : 'border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--ink-secondary)]'
-                }`}
-              >
-                <Building2 className="h-3.5 w-3.5" />
-                {t.auth.hostRole}
-              </button>
-            </div>
-          </div>
-
           <button
             type="submit"
             className="mt-2 w-full rounded-full bg-[var(--accent-terracotta)] py-3 text-sm font-semibold text-white shadow-md transition hover:bg-[var(--accent-terracotta-hover)]"
@@ -172,8 +137,8 @@ export const AuthModal: React.FC = () => {
           </button>
         </form>
 
-        {/* Quick Demo Logins */}
-        <div className="mt-5 grid grid-cols-2 gap-2 border-t border-[var(--border-hairline)] pt-4">
+        {/* Quick Demo Guest Login */}
+        <div className="mt-5 border-t border-[var(--border-hairline)] pt-4">
           <button
             type="button"
             onClick={() =>
@@ -184,23 +149,9 @@ export const AuthModal: React.FC = () => {
                 role: 'guest',
               })
             }
-            className="rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] py-2 text-[11px] font-semibold text-[var(--ink-primary)] transition hover:bg-[var(--bg-elevated)]"
+            className="w-full rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] py-2.5 text-xs font-semibold text-[var(--ink-primary)] transition hover:bg-[var(--bg-elevated)]"
           >
             {t.auth.demoGuest}
-          </button>
-          <button
-            type="button"
-            onClick={() =>
-              void signIn({
-                name: lang === 'ar' ? 'طارق المضيف' : 'Tariq Host',
-                email: 'host@rihla.travel',
-                password: 'demo1234',
-                role: 'host',
-              })
-            }
-            className="rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] py-2 text-[11px] font-semibold text-[var(--ink-primary)] transition hover:bg-[var(--bg-elevated)]"
-          >
-            {t.auth.demoHost}
           </button>
         </div>
       </div>
