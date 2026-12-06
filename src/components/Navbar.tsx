@@ -2,11 +2,14 @@ import React from 'react';
 import {
   Compass,
   Globe,
+  LayoutDashboard,
+  LogOut,
   Luggage,
   Map as MapIcon,
   Moon,
   Sparkles,
   Sun,
+  User as UserIcon,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import type { Currency, PortalView } from '../types/booking';
@@ -23,6 +26,9 @@ export const Navbar: React.FC = () => {
     activeView,
     setActiveView,
     bookings,
+    user,
+    signOut,
+    setAuthModalOpen,
   } = useApp();
 
   const confirmedCount = bookings.filter((b) => b.status === 'confirmed').length;
@@ -42,6 +48,7 @@ export const Navbar: React.FC = () => {
       icon: <Luggage className="h-4 w-4" />,
       badge: confirmedCount > 0 ? confirmedCount : undefined,
     },
+    { id: 'dashboard', label: t.nav.dashboard, icon: <LayoutDashboard className="h-4 w-4" /> },
   ];
 
   return (
@@ -140,6 +147,37 @@ export const Navbar: React.FC = () => {
             <Globe className="h-3.5 w-3.5 text-[var(--accent-terracotta)]" />
             <span>{lang === 'en' ? 'العربية' : 'English'}</span>
           </button>
+
+          {/* Auth / User Pill */}
+          {user ? (
+            <div className="flex items-center gap-1.5 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-1 ps-2.5">
+              <img
+                src={user.avatar}
+                alt={user.name}
+                className="h-6 w-6 rounded-full object-cover"
+              />
+              <span className="hidden max-w-[90px] truncate text-xs font-semibold text-[var(--ink-primary)] lg:inline">
+                {user.name}
+              </span>
+              <button
+                type="button"
+                onClick={signOut}
+                title={t.auth.signOut}
+                className="flex h-7 w-7 items-center justify-center rounded-full text-[var(--ink-muted)] transition hover:bg-[var(--bg-elevated)] hover:text-rose-500"
+              >
+                <LogOut className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setAuthModalOpen(true)}
+              className="flex items-center gap-1.5 rounded-full bg-[var(--ink-primary)] px-3.5 py-2 text-xs font-semibold text-[var(--bg-canvas)] transition hover:opacity-90"
+            >
+              <UserIcon className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">{t.auth.signIn}</span>
+            </button>
+          )}
         </div>
       </div>
 

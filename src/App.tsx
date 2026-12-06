@@ -1,6 +1,8 @@
 import React, { useMemo, useState } from 'react';
 import { CheckCircle2, SearchX } from 'lucide-react';
+import { AuthModal } from './components/AuthModal';
 import { CategoryBar, type SortOption } from './components/CategoryBar';
+import { DashboardView } from './components/DashboardView';
 import { ExperiencesView } from './components/ExperiencesView';
 import { HeroSearch } from './components/HeroSearch';
 import { Navbar } from './components/Navbar';
@@ -9,11 +11,10 @@ import { StayCard } from './components/StayCard';
 import { StayDetailModal } from './components/StayDetailModal';
 import { TripsView } from './components/TripsView';
 import { AppProvider, useApp } from './context/AppContext';
-import { STAYS } from './data/stays';
 import type { Stay, StayCategory } from './types/booking';
 
 const PortalShell: React.FC = () => {
-  const { t, activeView, wishlist, toast } = useApp();
+  const { t, activeView, stays, wishlist, toast } = useApp();
 
   const [query, setQuery] = useState('');
   const [checkIn, setCheckIn] = useState('2026-12-18');
@@ -48,7 +49,8 @@ const PortalShell: React.FC = () => {
 
   const filteredStays = useMemo(() => {
     const q = query.trim().toLowerCase();
-    const list = STAYS.filter((stay) => {
+    const list = stays.filter((stay) => {
+      if (stay.available === false) return false;
       if (selectedCategory !== 'all' && stay.category !== selectedCategory) return false;
       if (instantOnly && !stay.instantBook) return false;
       if (superhostOnly && !stay.superhost) return false;
@@ -78,7 +80,7 @@ const PortalShell: React.FC = () => {
     if (sortBy === 'price-high') return [...list].sort((a, b) => b.pricePerNight - a.pricePerNight);
     if (sortBy === 'rating') return [...list].sort((a, b) => b.rating - a.rating);
     return list;
-  }, [query, selectedCategory, instantOnly, superhostOnly, savedOnly, wishlist, guests, sortBy]);
+  }, [stays, query, selectedCategory, instantOnly, superhostOnly, savedOnly, wishlist, guests, sortBy]);
 
   return (
     <div className="flex min-h-screen flex-col bg-[var(--bg-canvas)] text-[var(--ink-primary)] transition-colors">
@@ -152,6 +154,8 @@ const PortalShell: React.FC = () => {
         {activeView === 'experiences' && <ExperiencesView />}
 
         {activeView === 'trips' && <TripsView onSelectStay={setSelectedStay} />}
+
+        {activeView === 'dashboard' && <DashboardView />}
       </main>
 
       <footer className="border-t border-[var(--border-hairline)] bg-[var(--bg-surface)] py-6">
@@ -169,6 +173,8 @@ const PortalShell: React.FC = () => {
         defaultCheckOut={checkOut}
         defaultGuests={guests}
       />
+
+      <AuthModal />
 
       {toast && (
         <div className="fixed bottom-6 start-1/2 z-50 flex -translate-x-1/2 items-center gap-2 rounded-full bg-[var(--ink-primary)] px-5 py-3 text-xs font-semibold text-[var(--bg-canvas)] shadow-xl rtl:translate-x-1/2">

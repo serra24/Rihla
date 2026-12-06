@@ -1,8 +1,18 @@
 import React, { useState } from 'react';
-import { Calendar, CheckCircle2, Heart, Luggage, MapPin, QrCode, Users, XCircle } from 'lucide-react';
+import {
+  Calendar,
+  CheckCircle2,
+  Edit3,
+  Heart,
+  Luggage,
+  MapPin,
+  QrCode,
+  Users,
+  XCircle,
+} from 'lucide-react';
 import { useApp } from '../context/AppContext';
-import { EXPERIENCES, STAYS } from '../data/stays';
-import type { Stay } from '../types/booking';
+import { EXPERIENCES } from '../data/stays';
+import type { BookingRecord, Stay } from '../types/booking';
 import { StayCard } from './StayCard';
 
 interface TripsViewProps {
@@ -14,14 +24,46 @@ export const TripsView: React.FC<TripsViewProps> = ({ onSelectStay }) => {
     lang,
     t,
     formatPrice,
+    stays,
     bookings,
+    updateBooking,
     toggleBookingStatus,
     wishlist,
     setActiveView,
+    showToast,
   } = useApp();
 
   const [tab, setTab] = useState<'bookings' | 'wishlist'>('bookings');
-  const savedStays = STAYS.filter((s) => wishlist.includes(s.id));
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editCheckIn, setEditCheckIn] = useState('');
+  const [editCheckOut, setEditCheckOut] = useState('');
+  const [editGuests, setEditGuests] = useState(2);
+
+  const savedStays = stays.filter((s) => wishlist.includes(s.id));
+
+  const startEditing = (bk: BookingRecord) => {
+    setEditingId(bk.id);
+    setEditCheckIn(bk.checkIn);
+    setEditCheckOut(bk.checkOut);
+    setEditGuests(bk.guests);
+  };
+
+  const saveEdit = (bk: BookingRecord, stay: Stay) => {
+    const start = new Date(editCheckIn);
+    const end = new Date(editCheckOut);
+    const diff = Math.round((end.getTime() - start.getTime()) / (1000 * 60 * 60 * 24));
+    const nights = diff > 0 ? diff : 1;
+    const totalUsd = Math.round(stay.pricePerNight * nights * 1.08);
+    updateBooking(bk.id, {
+      checkIn: editCheckIn,
+      checkOut: editCheckOut,
+      nights,
+      guests: editGuests,
+      totalUsd,
+    });
+    setEditingId(null);
+    showToast(t.modify.updatedToast);
+  };
 
   return (
     <section className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
@@ -88,9 +130,10 @@ export const TripsView: React.FC<TripsViewProps> = ({ onSelectStay }) => {
         ) : (
           <div className="mt-8 space-y-5">
             {bookings.map((bk) => {
-              const stay = STAYS.find((s) => s.id === bk.stayId);
+              const stay = stays.find((s) => s.id === bk.stayId);
               if (!stay) return null;
               const isConfirmed = bk.status === 'confirmed';
+              const isEditing = editingId === bk.id;
               const addOnExps = EXPERIENCES.filter((e) =>
                 bk.addOnExperienceIds.includes(e.id)
               );
@@ -138,20 +181,69 @@ export const TripsView: React.FC<TripsViewProps> = ({ onSelectStay }) => {
                           {stay.title[lang]}
                         </h3>
 
-                        <div className="mt-3 flex flex-wrap items-center gap-4 text-xs text-[var(--ink-secondary)]">
-                          <span className="flex items-center gap-1.5">
-                            <Calendar className="h-3.5 w-3.5 text-[var(--accent-terracotta)]" />
-                            {bk.checkIn} → {bk.checkOut} ({bk.nights} {t.detail.nightsLabel})
-                          </span>
-                          <span className="flex items-center gap-1.5">
-                            <Users className="h-3.5 w-3.5 text-[var(--accent-terracotta)]" />
-                            {bk.guests} {t.card.guests}
-                          </span>
-                          <span className="flex items-center gap-1.5">
-                            <MapPin className="h-3.5 w-3.5 text-[var(--accent-terracotta)]" />
-                            {stay.architecturalStyle[lang]}
-                          </span>
-                        </div>
+                        {isEditing ? (
+                          <div className="mt-3 space-y-2 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-3">
+                            <div className="grid grid-cols-2 gap-2">
+                              <input
+                                type="date"
+                                value={editCheckIn}
+                                onChange={(e) => setEditCheckIn(e.target.value)}
+                                className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-xs text-[var(--ink-primary)]"
+                              />
+                              <input
+                                type="date"
+                                value={editCheckOut}
+                                min={editCheckIn}
+                                onChange={(e) => setEditCheckOut(e.target.value)}
+                                className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-xs text-[var(--ink-primary)]"
+                              />
+                            </div>
+                            <div className="flex items-center justify-between">
+                              <span className="text-xs text-[var(--ink-secondary)]">
+                                {t.detail.guestsLabel}:
+                              </span>
+                              <input
+                                type="number"
+                                min={1}
+                                max={stay.maxGuests}
+                                value={editGuests}
+                                onChange={(e) => setEditGuests(Number(e.target.value))}
+                                className="w-16 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2 py-1 text-center text-xs text-[var(--ink-primary)]"
+                              />
+                            </div>
+                            <div className="flex gap-2 pt-1">
+                              <button
+                                type="button"
+                                onClick={() => saveEdit(bk, stay)}
+                                className="rounded-full bg-[var(--accent-terracotta)] px-3.5 py-1 text-xs font-semibold text-white"
+                              >
+                                {t.modify.saveBtn}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setEditingId(null)}
+                                className="rounded-full border border-[var(--border-hairline)] px-3.5 py-1 text-xs font-semibold text-[var(--ink-secondary)]"
+                              >
+                                {t.modify.cancelEdit}
+                              </button>
+                            </div>
+                          </div>
+                        ) : (
+                          <div className="mt-3 flex flex-wrap items-center gap-4 text-xs text-[var(--ink-secondary)]">
+                            <span className="flex items-center gap-1.5">
+                              <Calendar className="h-3.5 w-3.5 text-[var(--accent-terracotta)]" />
+                              {bk.checkIn} → {bk.checkOut} ({bk.nights} {t.detail.nightsLabel})
+                            </span>
+                            <span className="flex items-center gap-1.5">
+                              <Users className="h-3.5 w-3.5 text-[var(--accent-terracotta)]" />
+                              {bk.guests} {t.card.guests}
+                            </span>
+                            <span className="flex items-center gap-1.5">
+                              <MapPin className="h-3.5 w-3.5 text-[var(--accent-terracotta)]" />
+                              {stay.architecturalStyle[lang]}
+                            </span>
+                          </div>
+                        )}
 
                         {addOnExps.length > 0 && (
                           <div className="mt-4">
@@ -172,18 +264,30 @@ export const TripsView: React.FC<TripsViewProps> = ({ onSelectStay }) => {
                         )}
                       </div>
 
-                      <div className="mt-5 flex items-center justify-between border-t border-[var(--border-hairline)] pt-4">
+                      <div className="mt-5 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-hairline)] pt-4">
                         <span className="text-lg font-bold text-[var(--ink-primary)]">
                           {formatPrice(bk.totalUsd)}
                         </span>
 
-                        <button
-                          type="button"
-                          onClick={() => toggleBookingStatus(bk.id)}
-                          className="rounded-full border border-[var(--border-hairline)] px-4 py-1.5 text-xs font-semibold text-[var(--ink-secondary)] transition hover:border-[var(--ink-primary)] hover:text-[var(--ink-primary)]"
-                        >
-                          {isConfirmed ? t.trips.cancelBtn : t.trips.restoreBtn}
-                        </button>
+                        <div className="flex items-center gap-2">
+                          {isConfirmed && !isEditing && (
+                            <button
+                              type="button"
+                              onClick={() => startEditing(bk)}
+                              className="inline-flex items-center gap-1 rounded-full border border-[var(--border-hairline)] px-3.5 py-1.5 text-xs font-semibold text-[var(--ink-primary)] transition hover:bg-[var(--bg-elevated)]"
+                            >
+                              <Edit3 className="h-3 w-3" />
+                              <span>{t.modify.editBtn}</span>
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => toggleBookingStatus(bk.id)}
+                            className="rounded-full border border-[var(--border-hairline)] px-4 py-1.5 text-xs font-semibold text-[var(--ink-secondary)] transition hover:border-[var(--ink-primary)] hover:text-[var(--ink-primary)]"
+                          >
+                            {isConfirmed ? t.trips.cancelBtn : t.trips.restoreBtn}
+                          </button>
+                        </div>
                       </div>
                     </div>
 
@@ -198,6 +302,11 @@ export const TripsView: React.FC<TripsViewProps> = ({ onSelectStay }) => {
                       <p className="mt-0.5 font-mono text-base font-bold tracking-wider text-[var(--ink-primary)]">
                         {bk.code}
                       </p>
+                      {bk.guestName && (
+                        <p className="mt-1 text-[11px] text-[var(--ink-secondary)]">
+                          {bk.guestName}
+                        </p>
+                      )}
                     </div>
                   </div>
                 </article>

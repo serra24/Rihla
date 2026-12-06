@@ -2,7 +2,8 @@ export type Language = 'en' | 'ar';
 export type Direction = 'ltr' | 'rtl';
 export type Theme = 'light' | 'dark';
 export type Currency = 'USD' | 'SAR' | 'EUR';
-export type PortalView = 'explore' | 'map' | 'experiences' | 'trips';
+export type PortalView = 'explore' | 'map' | 'experiences' | 'trips' | 'dashboard';
+export type UserRole = 'guest' | 'host';
 
 export type StayCategory =
   | 'all'
@@ -16,6 +17,31 @@ export type StayCategory =
 export interface LocalizedText {
   en: string;
   ar: string;
+}
+
+export interface UserAccount {
+  id: string;
+  name: string;
+  email: string;
+  role: UserRole;
+  avatar: string;
+}
+
+export interface ReviewItem {
+  id: string;
+  stayId: string;
+  author: string;
+  rating: number;
+  comment: string;
+  date: string;
+}
+
+export interface ChatMessage {
+  id: string;
+  stayId: string;
+  sender: 'guest' | 'host';
+  text: string;
+  timestamp: string;
 }
 
 export interface Stay {
@@ -34,6 +60,7 @@ export interface Stay {
   baths: number;
   instantBook: boolean;
   superhost: boolean;
+  available?: boolean;
   architecturalStyle: LocalizedText;
   images: string[];
   amenities: Array<{
@@ -81,6 +108,13 @@ export interface BookingRecord {
   guests: number;
   addOnExperienceIds: string[];
   totalUsd: number;
+  discountUsd?: number;
+  promoCode?: string;
+  guestName?: string;
+  guestEmail?: string;
+  guestPhone?: string;
+  specialRequest?: string;
+  paymentMethod?: 'card' | 'apple_pay' | 'arrival';
   status: 'confirmed' | 'cancelled';
   createdAt: string;
 }
