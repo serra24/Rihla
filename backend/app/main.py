@@ -575,3 +575,84 @@ def send_message(
     db.add_all([guest_msg, host_msg])
     db.commit()
     return [serialize_message(guest_msg), serialize_message(host_msg)]
+
+
+# ---------------- HOST DASHBOARD & USERS ----------------
+@app.get("/api/dashboard/summary")
+def get_dashboard_summary(
+    _host_user: UserModel = Depends(require_host),
+    db: Session = Depends(get_db),
+):
+    stays = db.query(StayModel).all()
+    bookings = db.query(BookingModel).all()
+    users = db.query(UserModel).all()
+
+    confirmed = [b for b in bookings if b.status == "confirmed"]
+    total_revenue_usd = sum(b.total_usd for b in confirmed)
+    avg_rating = round(sum(s.rating for s in stays) / len(stays), 2) if stays else 0.0
+    available_stays = sum(1 for s in stays if s.available)
+    occupancy_rate = min(98, round((len(confirmed) / max(1, available_stays)) * 35 + 42))
+
+    # Revenue per stay (dynamic from bookings)
+    stay_rev_map: dict[str, int] = {}
+    for b in confirmed:
+        stay_rev_map[b.stay_id] = stay_rev_map.get(b.stay_id, 0) + b.total_usd
+
+    revenue_by_stay = []
+    for s in stays:
+        rev = stay_rev_map.get(s.id, 0)
+        revenue_by_stay.append(
+            {
+                "stayId": s.id,
+                "title": s.title,
+                "location": s.location,
+                "revenueUsd": rev,
+            }
+        )
+    revenue_by_stay.sort(key=lambda x: x["revenueUsd"], reverse=True)
+
+    # Users summary
+    users_out = []
+    for u in users:
+        user_bks = [b for b in confirmed if b.user_id == u.id]
+        users_out.append(
+            {
+                "id": u.id,
+                "name": u.name,
+                "email": u.email,
+                "role": u.role,
+                "avatar": u.avatar,
+                "bookingsCount": len(user_bks),
+                "totalSpentUsd": sum(b.total_usd for b in user_bks),
+            }
+        )
+
+    return {
+        "totalRevenueUsd": total_revenue_usd,
+        "activeBookingsCount": len(confirmed),
+        "totalBookingsCount": len(bookings),
+        "totalStaysCount": len(stays),
+        "availableStaysCount": available_stays,
+        "totalUsersCount": len(users),
+        "occupancyRate": occupancy_rate,
+        "avgRating": avg_rating,
+        "revenueByStay": revenue_by_stay,
+        "users": users_out,
+    }
+
+
+@app.patch("/api/dashboard/users/{user_id}/role")
+def toggle_user_role(
+    user_id: str,
+    host_user: UserModel = Depends(require_host),
+    db: Session = Depends(get_db),
+):
+    target = db.query(UserModel).filter(UserModel.id == user_id).first()
+    if not target:
+        raise HTTPException(status_code=404, detail="User not found.")
+    if target.id == host_user.id:
+        raise HTTPException(status_code=400, detail="Cannot change your own active host role.")
+    target.role = "host" if target.role == "guest" else "guest"
+    db.commit()
+    db.refresh(target)
+    return serialize_user(target)

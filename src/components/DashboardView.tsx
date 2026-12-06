@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
   BarChart3,
   Building2,
@@ -7,9 +7,42 @@ import {
   PlusCircle,
   Star,
   TrendingUp,
+  UserCog,
+  Users,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
-import type { Stay, StayCategory } from '../types/booking';
+import { apiFetch } from '../lib/api';
+import type { LocalizedText, Stay, StayCategory, UserRole } from '../types/booking';
+
+interface DashboardUserRow {
+  id: string;
+  name: string;
+  email: string;
+  role: UserRole;
+  avatar: string;
+  bookingsCount: number;
+  totalSpentUsd: number;
+}
+
+interface DashboardRevenueRow {
+  stayId: string;
+  title: LocalizedText;
+  location: LocalizedText;
+  revenueUsd: number;
+}
+
+interface DashboardSummary {
+  totalRevenueUsd: number;
+  activeBookingsCount: number;
+  totalBookingsCount: number;
+  totalStaysCount: number;
+  availableStaysCount: number;
+  totalUsersCount: number;
+  occupancyRate: number;
+  avgRating: number;
+  revenueByStay: DashboardRevenueRow[];
+  users: DashboardUserRow[];
+}
 
 export const DashboardView: React.FC = () => {
   const {
@@ -25,7 +58,8 @@ export const DashboardView: React.FC = () => {
     user,
   } = useApp();
 
-  const [tab, setTab] = useState<'overview' | 'listings' | 'bookings' | 'add'>('overview');
+  const [tab, setTab] = useState<'overview' | 'listings' | 'bookings' | 'users' | 'add'>('overview');
+  const [summary, setSummary] = useState<DashboardSummary | null>(null);
 
   // Add Stay form state
   const [titleEn, setTitleEn] = useState('');
@@ -38,10 +72,67 @@ export const DashboardView: React.FC = () => {
   const [pricePerNight, setPricePerNight] = useState(350);
   const [maxGuests, setMaxGuests] = useState(4);
 
+  const loadSummary = useCallback(async () => {
+    try {
+      const data = await apiFetch<DashboardSummary>('/api/dashboard/summary');
+      setSummary(data);
+    } catch {
+      // Fallback if backend is offline
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadSummary();
+  }, [loadSummary, stays.length, bookings]);
+
   const confirmedBookings = bookings.filter((b) => b.status === 'confirmed');
-  const totalRevenueUsd = confirmedBookings.reduce((sum, b) => sum + b.totalUsd, 0);
+  const totalRevenueUsd =
+    summary?.totalRevenueUsd ?? confirmedBookings.reduce((sum, b) => sum + b.totalUsd, 0);
+  const activeBookingsCount = summary?.activeBookingsCount ?? confirmedBookings.length;
+  const occupancyRate =
+    summary?.occupancyRate ??
+    Math.min(98, Math.round((confirmedBookings.length / Math.max(1, stays.length)) * 35 + 42));
   const avgRating =
-    stays.reduce((sum, s) => sum + s.rating, 0) / (stays.length || 1);
+    summary?.avgRating ?? stays.reduce((sum, s) => sum + s.rating, 0) / (stays.length || 1);
+
+  const revenueRows: DashboardRevenueRow[] =
+    summary?.revenueByStay ??
+    stays.slice(0, 5).map((s) => ({
+      stayId: s.id,
+      title: s.title,
+      location: s.location,
+      revenueUsd: confirmedBookings
+        .filter((b) => b.stayId === s.id)
+        .reduce((sum, b) => sum + b.totalUsd, 0),
+    }));
+
+  const maxRevenue = Math.max(1, ...revenueRows.map((r) => r.revenueUsd));
+
+  const usersList: DashboardUserRow[] =
+    summary?.users ??
+    (user
+      ? [
+          {
+            id: user.id,
+            name: user.name,
+            email: user.email,
+            role: user.role,
+            avatar: user.avatar,
+            bookingsCount: confirmedBookings.length,
+            totalSpentUsd: confirmedBookings.reduce((sum, b) => sum + b.totalUsd, 0),
+          },
+        ]
+      : []);
+
+  const handleToggleUserRole = async (targetId: string) => {
+    try {
+      await apiFetch(`/api/dashboard/users/${targetId}/role`, { method: 'PATCH' });
+      showToast(t.dashboard.roleUpdatedToast);
+      await loadSummary();
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Unable to update role');
+    }
+  };
 
   const handlePublishStay = (e: React.FormEvent) => {
     e.preventDefault();
@@ -127,6 +218,7 @@ export const DashboardView: React.FC = () => {
             { id: 'overview', label: t.dashboard.tabOverview, icon: <BarChart3 className="h-3.5 w-3.5" /> },
             { id: 'listings', label: `${t.dashboard.tabListings} (${stays.length})`, icon: <Building2 className="h-3.5 w-3.5" /> },
             { id: 'bookings', label: `${t.dashboard.tabBookings} (${bookings.length})`, icon: <CalendarCheck className="h-3.5 w-3.5" /> },
+            { id: 'users', label: `${t.dashboard.tabUsers} (${usersList.length})`, icon: <Users className="h-3.5 w-3.5" /> },
             { id: 'add', label: t.dashboard.tabAddStay, icon: <PlusCircle className="h-3.5 w-3.5" /> },
           ].map((item) => (
             <button
@@ -153,25 +245,25 @@ export const DashboardView: React.FC = () => {
             label: t.dashboard.kpiRevenue,
             value: formatPrice(totalRevenueUsd),
             icon: <DollarSign className="h-5 w-5 text-emerald-500" />,
-            badge: '+14%',
+            badge: `${activeBookingsCount} active`,
           },
           {
             label: t.dashboard.kpiBookings,
-            value: confirmedBookings.length,
+            value: activeBookingsCount,
             icon: <CalendarCheck className="h-5 w-5 text-[var(--accent-terracotta)]" />,
             badge: `${bookings.length} total`,
           },
           {
             label: t.dashboard.kpiOccupancy,
-            value: '84%',
+            value: `${occupancyRate}%`,
             icon: <TrendingUp className="h-5 w-5 text-[var(--accent-sage)]" />,
-            badge: 'Peak season',
+            badge: `${stays.filter((s) => s.available !== false).length} live`,
           },
           {
             label: t.dashboard.kpiRating,
             value: avgRating.toFixed(2),
             icon: <Star className="h-5 w-5 fill-amber-400 text-amber-400" />,
-            badge: 'Superhost',
+            badge: `${usersList.length} users`,
           },
         ].map((kpi) => (
           <div
@@ -200,14 +292,16 @@ export const DashboardView: React.FC = () => {
               {t.dashboard.recentActivity}
             </h2>
             <div className="mt-5 space-y-4">
-              {stays.slice(0, 5).map((stay, idx) => {
-                const pct = Math.max(35, 92 - idx * 12);
+              {revenueRows.slice(0, 5).map((row) => {
+                const pct = row.revenueUsd > 0 ? Math.max(12, Math.round((row.revenueUsd / maxRevenue) * 100)) : 4;
                 return (
-                  <div key={stay.id}>
+                  <div key={row.stayId}>
                     <div className="flex items-center justify-between text-xs font-semibold">
-                      <span className="text-[var(--ink-primary)]">{stay.location[lang]}</span>
+                      <span className="text-[var(--ink-primary)]">
+                        {row.title[lang]} ({row.location[lang]})
+                      </span>
                       <span className="text-[var(--ink-secondary)]">
-                        {formatPrice(stay.pricePerNight * (idx + 3))}
+                        {formatPrice(row.revenueUsd)}
                       </span>
                     </div>
                     <div className="mt-1.5 h-2.5 w-full overflow-hidden rounded-full bg-[var(--bg-elevated)]">
@@ -349,6 +443,60 @@ export const DashboardView: React.FC = () => {
               </div>
             );
           })}
+        </div>
+      )}
+
+      {tab === 'users' && (
+        <div className="mt-8 space-y-4">
+          <h2 className="text-start font-editorial text-2xl font-semibold text-[var(--ink-primary)]">
+            {t.dashboard.usersTitle}
+          </h2>
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+            {usersList.map((u) => (
+              <div
+                key={u.id}
+                className="flex items-center justify-between gap-4 rounded-3xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-4 text-start"
+              >
+                <div className="flex items-center gap-3.5">
+                  <img
+                    src={u.avatar}
+                    alt={u.name}
+                    className="h-12 w-12 rounded-full object-cover ring-2 ring-[var(--border-hairline)]"
+                  />
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <p className="text-sm font-bold text-[var(--ink-primary)]">{u.name}</p>
+                      <span
+                        className={`rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase ${
+                          u.role === 'host'
+                            ? 'bg-[var(--accent-terracotta)]/15 text-[var(--accent-terracotta)]'
+                            : 'bg-[var(--accent-sage)]/15 text-[var(--accent-sage)]'
+                        }`}
+                      >
+                        {u.role}
+                      </span>
+                    </div>
+                    <p className="text-xs text-[var(--ink-muted)]">{u.email}</p>
+                    <p className="mt-1 text-[11px] text-[var(--ink-secondary)]">
+                      {u.bookingsCount} {t.dashboard.bookingsLabel} · {formatPrice(u.totalSpentUsd)}{' '}
+                      {t.dashboard.spentLabel}
+                    </p>
+                  </div>
+                </div>
+
+                {u.id !== user?.id && (
+                  <button
+                    type="button"
+                    onClick={() => void handleToggleUserRole(u.id)}
+                    className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-[var(--border-hairline)] px-3.5 py-1.5 text-xs font-semibold text-[var(--ink-primary)] transition hover:bg-[var(--bg-elevated)]"
+                  >
+                    <UserCog className="h-3.5 w-3.5" />
+                    <span>{t.dashboard.switchRole}</span>
+                  </button>
+                )}
+              </div>
+            ))}
+          </div>
         </div>
       )}
 
