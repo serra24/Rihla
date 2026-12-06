@@ -43,7 +43,7 @@ export const CategoryBar: React.FC<CategoryBarProps> = ({
   setSortBy,
   totalResults,
 }) => {
-  const { t } = useApp();
+  const { t, user } = useApp();
 
   const categories: Array<{ id: StayCategory; label: string; icon: React.ReactNode }> = [
     { id: 'all', label: t.categories.all, icon: <Compass className="h-4 w-4" /> },
@@ -113,18 +113,20 @@ export const CategoryBar: React.FC<CategoryBarProps> = ({
             <span>{t.filters.superhost}</span>
           </button>
 
-          <button
-            type="button"
-            onClick={() => setSavedOnly(!savedOnly)}
-            className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition ${
-              savedOnly
-                ? 'border-rose-500 bg-rose-500/10 text-rose-500'
-                : 'border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
-            }`}
-          >
-            <Heart className="h-3.5 w-3.5" />
-            <span>{t.filters.savedOnly}</span>
-          </button>
+          {user && (
+            <button
+              type="button"
+              onClick={() => setSavedOnly(!savedOnly)}
+              className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition ${
+                savedOnly
+                  ? 'border-rose-500 bg-rose-500/10 text-rose-500'
+                  : 'border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
+              }`}
+            >
+              <Heart className="h-3.5 w-3.5" />
+              <span>{t.filters.savedOnly}</span>
+            </button>
+          )}
         </div>
 
         <div className="flex items-center gap-2">

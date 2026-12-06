@@ -113,7 +113,7 @@ export const StayDetailPage: React.FC<StayDetailPageProps> = ({
     return diff > 0 ? diff : 1;
   }, [checkIn, checkOut]);
 
-  const isSaved = wishlist.includes(stay.id);
+  const isSaved = Boolean(user) && wishlist.includes(stay.id);
   const accommodationUsd = stay.pricePerNight * nights;
   const addOnsUsd = selectedAddOns.reduce((sum, id) => {
     const exp = EXPERIENCES.find((e) => e.id === id);
@@ -193,6 +193,11 @@ export const StayDetailPage: React.FC<StayDetailPageProps> = ({
 
   const handleSendMessage = (e: React.FormEvent) => {
     e.preventDefault();
+    if (!user) {
+      showToast(t.auth.requireSignInBook);
+      setAuthModalOpen(true);
+      return;
+    }
     if (!chatInput.trim()) return;
     const reply =
       lang === 'ar'

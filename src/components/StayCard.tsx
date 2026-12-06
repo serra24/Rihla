@@ -16,9 +16,9 @@ export const StayCard: React.FC<StayCardProps> = ({
   highlighted = false,
   compact = false,
 }) => {
-  const { lang, t, formatPrice, wishlist, toggleWishlist } = useApp();
+  const { lang, t, formatPrice, wishlist, toggleWishlist, user } = useApp();
   const [imgIndex, setImgIndex] = useState(0);
-  const isSaved = wishlist.includes(stay.id);
+  const isSaved = Boolean(user) && wishlist.includes(stay.id);
 
   const nextImage = (e: React.MouseEvent) => {
     e.stopPropagation();

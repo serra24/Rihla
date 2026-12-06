@@ -243,7 +243,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const signOut = () => {
     setUser(null);
-    if (activeView === 'dashboard') setActiveView('explore');
+    if (activeView === 'dashboard' || activeView === 'trips') setActiveView('explore');
     showToast(translations[lang].auth.signedOutToast);
   };
 

@@ -14,7 +14,7 @@ import { AppProvider, useApp } from './context/AppContext';
 import type { Stay, StayCategory } from './types/booking';
 
 const PortalShell: React.FC = () => {
-  const { t, activeView, stays, wishlist, toast } = useApp();
+  const { t, activeView, stays, wishlist, toast, user } = useApp();
 
   const [query, setQuery] = useState('');
   const [checkIn, setCheckIn] = useState('2026-12-18');
@@ -58,7 +58,7 @@ const PortalShell: React.FC = () => {
       if (selectedCategory !== 'all' && stay.category !== selectedCategory) return false;
       if (instantOnly && !stay.instantBook) return false;
       if (superhostOnly && !stay.superhost) return false;
-      if (savedOnly && !wishlist.includes(stay.id)) return false;
+      if (savedOnly && user && !wishlist.includes(stay.id)) return false;
       if (stay.maxGuests < guests) return false;
 
       if (q) {
@@ -84,7 +84,7 @@ const PortalShell: React.FC = () => {
     if (sortBy === 'price-high') return [...list].sort((a, b) => b.pricePerNight - a.pricePerNight);
     if (sortBy === 'rating') return [...list].sort((a, b) => b.rating - a.rating);
     return list;
-  }, [stays, query, selectedCategory, instantOnly, superhostOnly, savedOnly, wishlist, guests, sortBy]);
+  }, [stays, query, selectedCategory, instantOnly, superhostOnly, savedOnly, user, wishlist, guests, sortBy]);
 
   return (
     <div className="flex min-h-screen flex-col bg-[var(--bg-canvas)] text-[var(--ink-primary)] transition-colors">
@@ -168,9 +168,9 @@ const PortalShell: React.FC = () => {
 
             {activeView === 'experiences' && <ExperiencesView />}
 
-            {activeView === 'trips' && <TripsView onSelectStay={setSelectedStay} />}
+            {activeView === 'trips' && user && <TripsView onSelectStay={setSelectedStay} />}
 
-            {activeView === 'dashboard' && <DashboardView />}
+            {activeView === 'dashboard' && user?.role === 'host' && <DashboardView />}
           </>
         )}
       </main>

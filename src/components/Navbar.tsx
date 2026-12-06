@@ -42,13 +42,25 @@ export const Navbar: React.FC = () => {
     { id: 'explore', label: t.nav.explore, icon: <Compass className="h-4 w-4" /> },
     { id: 'map', label: t.nav.map, icon: <MapIcon className="h-4 w-4" /> },
     { id: 'experiences', label: t.nav.experiences, icon: <Sparkles className="h-4 w-4" /> },
-    {
-      id: 'trips',
-      label: t.nav.trips,
-      icon: <Luggage className="h-4 w-4" />,
-      badge: confirmedCount > 0 ? confirmedCount : undefined,
-    },
-    { id: 'dashboard', label: t.nav.dashboard, icon: <LayoutDashboard className="h-4 w-4" /> },
+    ...(user
+      ? [
+          {
+            id: 'trips' as PortalView,
+            label: t.nav.trips,
+            icon: <Luggage className="h-4 w-4" />,
+            badge: confirmedCount > 0 ? confirmedCount : undefined,
+          },
+        ]
+      : []),
+    ...(user?.role === 'host'
+      ? [
+          {
+            id: 'dashboard' as PortalView,
+            label: t.nav.dashboard,
+            icon: <LayoutDashboard className="h-4 w-4" />,
+          },
+        ]
+      : []),
   ];
 
   return (
