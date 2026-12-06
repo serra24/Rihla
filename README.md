@@ -15,10 +15,26 @@ A modern architectural stays & curated experiences booking portal built with **R
 
 ## Getting Started
 
+### 1. Frontend (React + Vite)
+
 ```bash
 npm install
 npm run dev
 ```
+
+### 2. Backend (Python + FastAPI + SQLite)
+
+```bash
+python -m venv backend/.venv
+backend/.venv/Scripts/activate
+pip install -r backend/requirements.txt
+uvicorn backend.app.main:app --reload --port 8000
+```
+
+Swagger API docs are available at `http://127.0.0.1:8000/docs`.
+Demo accounts seeded automatically:
+- **Guest**: `layla@rihla.travel` / `demo1234`
+- **Host**: `host@rihla.travel` / `demo1234`
 
 ## Build
 

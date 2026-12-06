@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import { STAYS } from '../data/stays';
 import { translations } from '../i18n/translations';
+import { apiFetch, getStoredToken, setStoredToken } from '../lib/api';
 import type {
   BookingRecord,
   ChatMessage,
@@ -12,6 +13,7 @@ import type {
   Stay,
   Theme,
   UserAccount,
+  UserRole,
 } from '../types/booking';
 
 const CURRENCY_RATES: Record<Currency, { symbol: string; rate: number }> = {
@@ -73,7 +75,13 @@ interface AppContextValue {
   activeView: PortalView;
   setActiveView: (view: PortalView) => void;
   user: UserAccount | null;
-  signIn: (account: Omit<UserAccount, 'id' | 'avatar'>) => void;
+  signIn: (account: {
+    name: string;
+    email: string;
+    password?: string;
+    role: UserRole;
+    isSignUp?: boolean;
+  }) => Promise<void>;
   signOut: () => void;
   authModalOpen: boolean;
   setAuthModalOpen: (open: boolean) => void;
@@ -214,6 +222,37 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     localStorage.setItem('rihla_messages', JSON.stringify(messages));
   }, [messages]);
 
+  // Hydrate live data from Python FastAPI backend if running
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const remoteStays = await apiFetch<Stay[]>('/api/stays?include_paused=true');
+        if (!cancelled && Array.isArray(remoteStays) && remoteStays.length > 0) {
+          setStays(remoteStays);
+        }
+        const token = getStoredToken();
+        if (token) {
+          const [me, wl, bks] = await Promise.all([
+            apiFetch<UserAccount>('/api/auth/me'),
+            apiFetch<string[]>('/api/wishlist'),
+            apiFetch<BookingRecord[]>('/api/bookings'),
+          ]);
+          if (!cancelled) {
+            setUser(me);
+            setWishlist(wl);
+            setBookings(bks);
+          }
+        }
+      } catch {
+        // Backend offline — graceful fallback to local state
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   const showToast = (msg: string) => {
     setToast(msg);
     window.setTimeout(() => {
@@ -224,24 +263,67 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const toggleLang = () => setLang((prev) => (prev === 'en' ? 'ar' : 'en'));
   const toggleTheme = () => setTheme((prev) => (prev === 'light' ? 'dark' : 'light'));
 
-  const signIn = (account: Omit<UserAccount, 'id' | 'avatar'>) => {
-    const newUser: UserAccount = {
-      ...account,
-      id: `usr-${Date.now()}`,
-      avatar:
-        account.role === 'host'
-          ? 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=200&q=80'
-          : 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=200&q=80',
-    };
-    setUser(newUser);
-    setAuthModalOpen(false);
-    if (account.role === 'host') {
-      setActiveView('dashboard');
+  const signIn = async (account: {
+    name: string;
+    email: string;
+    password?: string;
+    role: UserRole;
+    isSignUp?: boolean;
+  }) => {
+    try {
+      const endpoint = account.isSignUp ? '/api/auth/register' : '/api/auth/login';
+      const body = account.isSignUp
+        ? {
+            name: account.name,
+            email: account.email,
+            password: account.password || 'demo1234',
+            role: account.role,
+          }
+        : {
+            email: account.email,
+            password: account.password || 'demo1234',
+            role: account.role,
+          };
+      const res = await apiFetch<{ token: string; user: UserAccount }>(endpoint, {
+        method: 'POST',
+        body: JSON.stringify(body),
+      });
+      setStoredToken(res.token);
+      setUser(res.user);
+      const [wl, bks] = await Promise.all([
+        apiFetch<string[]>('/api/wishlist'),
+        apiFetch<BookingRecord[]>('/api/bookings'),
+      ]);
+      setWishlist(wl);
+      setBookings(bks);
+      setAuthModalOpen(false);
+      if (res.user.role === 'host') setActiveView('dashboard');
+      showToast(translations[lang].auth.signedInToast);
+    } catch (err) {
+      // If backend is unreachable, fall back to local demo auth; otherwise surface API error
+      if (err instanceof TypeError) {
+        const newUser: UserAccount = {
+          id: `usr-${Date.now()}`,
+          name: account.name,
+          email: account.email,
+          role: account.role,
+          avatar:
+            account.role === 'host'
+              ? 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=200&q=80'
+              : 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=200&q=80',
+        };
+        setUser(newUser);
+        setAuthModalOpen(false);
+        if (account.role === 'host') setActiveView('dashboard');
+        showToast(translations[lang].auth.signedInToast);
+      } else {
+        showToast(err instanceof Error ? err.message : 'Authentication failed');
+      }
     }
-    showToast(translations[lang].auth.signedInToast);
   };
 
   const signOut = () => {
+    setStoredToken(null);
     setUser(null);
     if (activeView === 'dashboard' || activeView === 'trips') setActiveView('explore');
     showToast(translations[lang].auth.signedOutToast);
@@ -249,12 +331,29 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const addStay = (stay: Stay) => {
     setStays((prev) => [{ ...stay, available: true }, ...prev]);
+    apiFetch<Stay>('/api/stays', {
+      method: 'POST',
+      body: JSON.stringify({
+        category: stay.category,
+        title: stay.title,
+        subtitle: stay.subtitle,
+        location: stay.location,
+        country: stay.country,
+        pricePerNight: stay.pricePerNight,
+        maxGuests: stay.maxGuests,
+      }),
+    })
+      .then((created) => {
+        setStays((prev) => [created, ...prev.filter((s) => s.id !== stay.id)]);
+      })
+      .catch(() => {});
   };
 
   const toggleStayAvailability = (stayId: string) => {
     setStays((prev) =>
       prev.map((s) => (s.id === stayId ? { ...s, available: s.available === false } : s))
     );
+    apiFetch<Stay>(`/api/stays/${stayId}/availability`, { method: 'PATCH' }).catch(() => {});
   };
 
   const toggleWishlist = (stayId: string) => {
@@ -266,6 +365,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setWishlist((prev) =>
       prev.includes(stayId) ? prev.filter((id) => id !== stayId) : [...prev, stayId]
     );
+    apiFetch<{ saved: boolean; wishlist: string[] }>(`/api/wishlist/${stayId}`, {
+      method: 'POST',
+    })
+      .then((res) => setWishlist(res.wishlist))
+      .catch(() => {});
   };
 
   const addBooking = (
@@ -279,6 +383,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       createdAt: new Date().toISOString(),
     };
     setBookings((prev) => [newBooking, ...prev]);
+    apiFetch<BookingRecord>('/api/bookings', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    })
+      .then((created) => {
+        setBookings((prev) => [created, ...prev.filter((b) => b.id !== newBooking.id)]);
+      })
+      .catch(() => {});
     return newBooking;
   };
 
@@ -286,6 +398,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setBookings((prev) =>
       prev.map((b) => (b.id === bookingId ? { ...b, ...updates } : b))
     );
+    apiFetch<BookingRecord>(`/api/bookings/${bookingId}`, {
+      method: 'PATCH',
+      body: JSON.stringify({
+        checkIn: updates.checkIn,
+        checkOut: updates.checkOut,
+        guests: updates.guests,
+      }),
+    }).catch(() => {});
   };
 
   const toggleBookingStatus = (bookingId: string) => {
@@ -295,6 +415,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           ? { ...b, status: b.status === 'confirmed' ? 'cancelled' : 'confirmed' }
           : b
       )
+    );
+    apiFetch<BookingRecord>(`/api/bookings/${bookingId}/status`, { method: 'PATCH' }).catch(
+      () => {}
     );
   };
 
@@ -309,6 +432,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     };
     setReviews((prev) => [newRev, ...prev]);
     showToast(translations[lang].reviews.postedToast);
+    apiFetch<ReviewItem>(`/api/stays/${stayId}/reviews`, {
+      method: 'POST',
+      body: JSON.stringify({ rating, comment }),
+    }).catch(() => {});
   };
 
   const sendMessage = (stayId: string, text: string, hostReplyText: string) => {
@@ -321,16 +448,27 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     };
     setMessages((prev) => [...prev, guestMsg]);
 
-    window.setTimeout(() => {
-      const replyMsg: ChatMessage = {
-        id: `msg-${Date.now() + 1}`,
-        stayId,
-        sender: 'host',
-        text: hostReplyText,
-        timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-      };
-      setMessages((prev) => [...prev, replyMsg]);
-    }, 650);
+    apiFetch<ChatMessage[]>(`/api/stays/${stayId}/messages`, {
+      method: 'POST',
+      body: JSON.stringify({ text, lang }),
+    })
+      .then((createdPair) => {
+        if (Array.isArray(createdPair) && createdPair[1]) {
+          setMessages((prev) => [...prev, createdPair[1]]);
+        }
+      })
+      .catch(() => {
+        window.setTimeout(() => {
+          const replyMsg: ChatMessage = {
+            id: `msg-${Date.now() + 1}`,
+            stayId,
+            sender: 'host',
+            text: hostReplyText,
+            timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+          };
+          setMessages((prev) => [...prev, replyMsg]);
+        }, 650);
+      });
   };
 
   const formatPrice = (usdAmount: number) => {

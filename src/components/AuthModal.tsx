@@ -15,12 +15,14 @@ export const AuthModal: React.FC = () => {
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    signIn({
+    void signIn({
       name:
         name.trim() ||
         (email.split('@')[0] || (lang === 'ar' ? 'مسافر رحلة' : 'Rihla Traveler')),
-      email: email.trim() || 'guest@rihla.travel',
+      email: email.trim() || 'layla@rihla.travel',
+      password: password || 'demo1234',
       role,
+      isSignUp: mode === 'signup',
     });
   };
 
@@ -175,9 +177,10 @@ export const AuthModal: React.FC = () => {
           <button
             type="button"
             onClick={() =>
-              signIn({
+              void signIn({
                 name: lang === 'ar' ? 'ليلى المسافرة' : 'Layla Traveler',
                 email: 'layla@rihla.travel',
+                password: 'demo1234',
                 role: 'guest',
               })
             }
@@ -188,9 +191,10 @@ export const AuthModal: React.FC = () => {
           <button
             type="button"
             onClick={() =>
-              signIn({
+              void signIn({
                 name: lang === 'ar' ? 'طارق المضيف' : 'Tariq Host',
                 email: 'host@rihla.travel',
+                password: 'demo1234',
                 role: 'host',
               })
             }
